@@ -1,102 +1,162 @@
-import Image, { type ImageProps } from "next/image";
-import { Button } from "@repo/ui/button";
-import styles from "./page.module.css";
+"use client";
 
-type Props = Omit<ImageProps, "src"> & {
-  srcLight: string;
-  srcDark: string;
-};
+import { useForm } from "@tanstack/react-form";
+import { Button } from "../components/Button";
+import "./globals.css";
+import { usePromptStore } from "../store/PromptStore";
+import { useRouter } from "next/navigation";
 
-const ThemeImage = (props: Props) => {
-  const { srcLight, srcDark, ...rest } = props;
+const starters = ["Personal finance app", "Portfolio site", "Team workspace"];
 
+export default function Page() {
+  const router = useRouter();
+  const {
+    building,
+    findTemplate,
+    setBuilding,
+    setMessage,
+    startChat,
+  } = usePromptStore();
+  const choose = (name: string) =>
+    name === "Personal finance app"
+      ? "A calm personal finance app with spending insights and savings goals."
+      : name === "Portfolio site"
+        ? "A bold portfolio site for a product designer with selected work and a contact form."
+        : "A lightweight project management app for a distributed team.";
+
+  const promptForm = useForm({
+    defaultValues: {
+      prompt: "",
+    },
+    onSubmit: async ({ value }) => {
+      console.log(value);
+      const prompt = value.prompt.trim();
+
+      if (!prompt) return;
+
+      try {
+        setMessage(prompt);
+        setBuilding(true);
+        const messages = await findTemplate(prompt);
+        setBuilding(false);
+
+        if (!messages) return;
+        let streamedMessage = "";
+        await startChat(
+          messages,
+          (chunk) => {
+            streamedMessage += chunk as string;
+            setMessage(streamedMessage);
+          },
+          new AbortController().signal,
+        );
+        router.push("/builder");
+      } catch (error) {
+        console.log(error);
+      }
+    },
+  });
   return (
-    <>
-      <Image {...rest} src={srcLight} className="imgLight" />
-      <Image {...rest} src={srcDark} className="imgDark" />
-    </>
-  );
-};
-
-export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <ThemeImage
-          className={styles.logo}
-          srcLight="turborepo-dark.svg"
-          srcDark="turborepo-light.svg"
-          alt="Turborepo logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>apps/web/app/page.tsx</code>
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new/clone?demo-description=Learn+to+implement+a+monorepo+with+a+two+Next.js+sites+that+has+installed+three+local+packages.&demo-image=%2F%2Fimages.ctfassets.net%2Fe5382hct74si%2F4K8ZISWAzJ8X1504ca0zmC%2F0b21a1c6246add355e55816278ef54bc%2FBasic.png&demo-title=Monorepo+with+Turborepo&demo-url=https%3A%2F%2Fexamples-basic-web.vercel.sh%2F&from=templates&project-name=Monorepo+with+Turborepo&repository-name=monorepo-turborepo&repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fturborepo%2Ftree%2Fmain%2Fexamples%2Fbasic&root-directory=apps%2Fdocs&skippable-integrations=1&teamSlug=vercel&utm_source=create-turbo"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://turborepo.dev/docs?utm_source"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
+    <main className="min-h-screen relative overflow-hidden bg-[radial-gradient(circle_at_50%_18%,#272043_0,transparent_34%),radial-gradient(circle_at_90%_80%,#17172a_0,transparent_30%),#0d0f13] text-[#f4f2f7]">
+      <div className="bg-[#231D3C] -top-15 right-1/3 h-[45%] rounded-full blur-2xl w-[35%] absolute" />
+      <header className="mx-auto flex h-18 max-w-295 items-center justify-between px-7">
+        <div className="flex items-center gap-2.5">
+          <span className="text-[18px] font-bold tracking-[-.03em]">
+            Forge<span className="text-[#a99afc]">.</span>
+          </span>
         </div>
-        <Button appName="web" className={styles.secondary}>
-          Open alert
-        </Button>
-      </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://vercel.com/templates?search=turborepo&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://turborepo.dev?utm_source=create-turbo"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to turborepo.dev →
-        </a>
-      </footer>
-    </div>
+        <nav className="flex items-center gap-6 text-xs text-[#858291]">
+          <button className="cursor-pointer hover:text-white">Templates</button>
+          <button className="cursor-pointer hover:text-white">
+            How it works
+          </button>
+          <button className="cursor-pointer rounded-md border border-[#393444] px-3 py-2 text-[#d8d4e3]">
+            Sign in
+          </button>
+        </nav>
+      </header>
+      <section className="relative flex min-h-[calc(100vh-140px)] flex-col items-center px-5 pb-18 pt-12 text-center">
+        <div className="flex items-center gap-2 rounded-full border border-[#39305c] bg-[#1c1930] px-3 py-2 text-[10px] uppercase tracking-[.08em] text-[#aaa1d4]">
+          <span className="size-1.5 rounded-full bg-[#75d8ad] shadow-[0_0_10px_#75d8ad]" />{" "}
+          AI-powered product builder
+        </div>
+        <div className="relative">
+          <div className="absolute w-px h-36 bg-linear-to-b from-neutral-700 via-[#5960BF] to-neutral-700 left-1 top-12" />
+          <div className="absolute w-px h-36 bg-linear-to-b from-neutral-700 via-[#5960BF] to-neutral-700 right-1 top-12" />
+          <h1 className="my-7 text-[clamp(42px,6vw,76px)] font-bold leading-[.98] tracking-[-.065em] mx-36">
+            Turn your idea into
+            <br />
+            <em className="not-italic text-[#a99afc]">a working product.</em>
+          </h1>
+        </div>
+        <p className="mb-9 max-w-137.5 text-sm leading-relaxed text-[#9896a4]">
+          Describe what you want to build. Forge plans the experience, writes
+          the code, and gives you a live preview in seconds.
+        </p>
+        <div className="relative w-full max-w-170 rounded-2xl border border-[#39305a] bg-[#171620] p-1 text-left shadow-[0_18px_60px_rgba(0,0,0,.24)] transition-colors focus-within:border-[#8174d0] focus-within:shadow-[0_0_0_3px_rgba(169,154,252,.12),0_18px_60px_rgba(0,0,0,.24)]">
+          <div className="relative z-20 w-full rounded-xl bg-[#171620] p-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                promptForm.handleSubmit();
+              }}
+            >
+              <promptForm.Field
+                name="prompt"
+                children={(field) => (
+                  <div>
+                    <textarea
+                      onChange={(e) => {
+                        field.handleChange(e.target.value);
+                      }}
+                      value={field.state.value}
+                      disabled={building}
+                      aria-label="Describe what you want to build"
+                      rows={4}
+                      className="w-full resize-none bg-transparent px-1 py-1 text-sm leading-6 text-[#eeeaf5] outline-none placeholder:text-[#686574] disabled:cursor-not-allowed disabled:opacity-60"
+                      placeholder="Describe what you want to build..."
+                    />
+                    <div className="mt-3 flex flex-col gap-3 border-t border-[#2e2b3a] pt-3 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-[11px] leading-5 text-[#777382]">
+                        Be specific about the experience
+                      </span>
+                      <Button
+                        type="submit"
+                        disabled={building}
+                        className="w-full bg-[#a99afc] px-4 py-2.5 text-[11px] font-bold text-[#1f1935] hover:bg-[#bdb1ff] sm:w-auto"
+                      >
+                        {building ? "Building..." : "Start building"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              />
+            </form>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[10px] text-[#6f6d79]">
+          <span>Try an idea</span>
+          {starters.map((s) => (
+            <button
+              key={s}
+              onClick={() => promptForm.setFieldValue("prompt", choose(s))}
+              className="cursor-pointer rounded-full border border-[#2b2d37] bg-[#161820] px-2.5 py-1.5 text-[#96939f] hover:border-[#625789] hover:text-[#dbd5ee]"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </section>
+      <div className="mx-auto flex max-w-295 justify-between px-7 pb-7 text-[11px] text-[#676572]">
+        <span>From idea to interface</span>
+        <div>
+          <b className="font-medium text-[#afa6dc]">01</b> Describe{" "}
+          <i className="px-3 not-italic text-[#575362]">→</i>{" "}
+          <b className="font-medium text-[#afa6dc]">02</b> Generate{" "}
+          <i className="px-3 not-italic text-[#575362]">→</i>{" "}
+          <b className="font-medium text-[#afa6dc]">03</b> Refine
+        </div>
+      </div>
+    </main>
   );
 }

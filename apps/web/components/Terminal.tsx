@@ -1,0 +1,31 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, TerminalSquare } from "lucide-react";
+import { useWorkspaceStore } from "../store/workSpaceStore";
+
+export function Terminal() {
+  const logs = useWorkspaceStore((s) => s.logs);
+  const ref = useRef<HTMLPreElement>(null);
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    ref.current?.scrollTo({ top: ref.current.scrollHeight });
+  }, [logs]);
+  return (
+    <section className={`shrink-0 border-t border-[#292b35] bg-[#0a0b0e] ${open ? "h-36" : "h-10"}`}>
+      <button onClick={() => setOpen(!open)} className="flex h-10 w-full cursor-pointer items-center justify-between border-b border-[#20222b] px-3 text-left">
+        <span className="flex items-center gap-2 text-[11px] font-medium text-[#a4a1ac]">
+          <TerminalSquare size={14} className="text-[#8c82d8]" /> Terminal
+        </span>
+        <span className="flex items-center gap-2 text-[10px] text-[#656370]">
+          {logs ? "Output" : "Waiting for output"} {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+        </span>
+      </button>
+      {open && (
+        <pre ref={ref} className="h-[calc(100%-2.5rem)] overflow-auto p-3 font-mono text-[11px] leading-relaxed text-[#9a98a5]">
+          {logs || "Terminal output will appear here…"}
+        </pre>
+      )}
+    </section>
+  );
+}
