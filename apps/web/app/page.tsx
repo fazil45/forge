@@ -59,7 +59,19 @@ export default function Page() {
   return (
     <main className="min-h-screen relative overflow-hidden bg-[radial-gradient(circle_at_50%_18%,#272043_0,transparent_34%),radial-gradient(circle_at_90%_80%,#17172a_0,transparent_30%),#0d0f13] text-[#f4f2f7]">
       <div className="bg-[#231D3C] -top-15 right-1/3 h-[45%] rounded-full blur-2xl w-[35%] absolute" />
-      <header className="mx-auto flex h-18 max-w-295 items-center justify-between px-7">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="background-shine absolute -left-[18%] top-[8%] h-130 w-130 rounded-full" />
+        <div className="absolute -right-[12%] top-[42%] h-105 w-105 rounded-full bg-[#302866]/25 blur-3xl" />
+        <span className="star-dot star-dot-one absolute left-[14%] top-[24%]" />
+        <span className="star-dot star-dot-two absolute right-[18%] top-[17%]" />
+        <span className="star-dot star-dot-three absolute right-[9%] top-[68%]" />
+        <span className="star-dot star-dot-four absolute left-[24%] top-[78%]" />
+        <span className="star-dot star-dot-five absolute left-[7%] top-[55%]" />
+        <span className="star-dot star-dot-six absolute left-[42%] top-[12%]" />
+        <span className="star-dot star-dot-seven absolute right-[34%] top-[82%]" />
+        <span className="star-dot star-dot-eight absolute right-[5%] top-[35%]" />
+      </div>
+      <header className="relative z-10 mx-auto flex h-18 max-w-295 items-center justify-between px-7">
         <div className="flex items-center gap-2.5">
           <span className="text-[18px] font-bold tracking-[-.03em]">
             Forge<span className="text-[#a99afc]">.</span>
@@ -75,7 +87,7 @@ export default function Page() {
           </button>
         </nav>
       </header>
-      <section className="relative flex min-h-[calc(100vh-140px)] flex-col items-center px-5 pb-18 pt-12 text-center">
+      <section className="relative z-10 flex min-h-[calc(100vh-140px)] flex-col items-center px-5 pb-18 pt-12 text-center">
         <div className="flex items-center gap-2 rounded-full border border-[#39305c] bg-[#1c1930] px-3 py-2 text-[10px] uppercase tracking-[.08em] text-[#aaa1d4]">
           <span className="size-1.5 rounded-full bg-[#75d8ad] shadow-[0_0_10px_#75d8ad]" />{" "}
           AI-powered product builder
@@ -147,7 +159,7 @@ export default function Page() {
           ))}
         </div>
       </section>
-      <div className="mx-auto flex max-w-295 justify-between px-7 pb-7 text-[11px] text-[#676572]">
+      <div className="relative z-10 mx-auto flex max-w-295 justify-between px-7 pb-7 text-[11px] text-[#676572]">
         <span>From idea to interface</span>
         <div>
           <b className="font-medium text-[#afa6dc]">01</b> Describe{" "}

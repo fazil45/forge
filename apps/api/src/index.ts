@@ -1,6 +1,7 @@
 import { BASE_PROMPT, getSystemPrompt } from "./prompts/utils/prompt";
 import { basePrompt as nodeBasePrompt } from "./prompts/nodeTemplate";
 import { basePrompt as reactBasePrompt } from "./prompts/reactTemplate";
+import { basePrompt as nextBasePrompt } from "./prompts/nextTemplate";
 import express from "express";
 import cors from "cors";
 import CookieParser from "cookie-parser";
@@ -33,7 +34,7 @@ app.post("/api/v1/template", async (req, res) => {
         {
           role: "system",
           content:
-            "Return either node or react based on what do you think this project should be. Only return a single word either 'node' or 'react'. Do not return anything extra",
+            "Return exactly one of: node, react, or nextjs. Choose nextjs when the user explicitly requests Next.js or a Next.js app. Choose node for backend or CLI projects, and react for Vite React projects. Do not return anything extra.",
         },
         {
           role: "user",
@@ -52,6 +53,14 @@ app.post("/api/v1/template", async (req, res) => {
         success:true,
         messages: buildMessages([BASE_PROMPT, wrap(reactBasePrompt)], prompt),
         uiPrompts: [reactBasePrompt],
+      });
+    }
+
+    if (answer === "nextjs") {
+      return res.json({
+        success: true,
+        messages: buildMessages([BASE_PROMPT, wrap(nextBasePrompt)], prompt),
+        uiPrompts: [nextBasePrompt],
       });
     }
 

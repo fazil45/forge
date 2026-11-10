@@ -16,6 +16,7 @@ type PromptStore = {
   setMessage: (prompt: string) => void;
   building: boolean;
   setBuilding: (building: boolean) => void;
+  addChatMessages: (messages: ChatMessage[]) => void;
   chatMessages: ChatMessage[]; // returned by /template, sent to /chat
   uiPrompts: string[]; // starter files for the editor / WebContainer
   findTemplate: (prompt: string) => Promise<ChatMessage[] | null>;
@@ -43,6 +44,8 @@ export const usePromptStore = create<PromptStore>((set) => ({
 
   building: false,
   setBuilding: (building) => set({ building }),
+  addChatMessages: (messages) =>
+    set((state) => ({ chatMessages: [...state.chatMessages, ...messages] })),
 
   chatMessages: [],
   uiPrompts: [],

@@ -29,3 +29,88 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@keyframes background-shine {
+  0%,
+  100% {
+    transform: translate3d(-5%, -3%, 0) scale(0.95);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(7%, 5%, 0) scale(1.08);
+    opacity: 0.85;
+  }
+}
+
+@keyframes star-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.background-shine {
+  background: radial-gradient(
+    circle,
+    rgba(169, 154, 252, 0.2) 0%,
+    rgba(99, 82, 190, 0.1) 28%,
+    transparent 68%
+  );
+  filter: blur(18px);
+  animation: background-shine 12s ease-in-out infinite;
+}
+
+.star-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: #e7e1ff;
+  box-shadow:
+    0 0 5px 1px rgba(207, 197, 255, 0.85),
+    0 0 15px 3px rgba(169, 154, 252, 0.32);
+  animation: star-twinkle 4s ease-in-out infinite;
+}
+
+.star-dot-one {
+  animation-delay: -1.2s;
+}
+
+.star-dot-two {
+  animation-delay: -2.7s;
+}
+
+.star-dot-three {
+  animation-delay: -0.5s;
+}
+
+.star-dot-four {
+  animation-delay: -3.4s;
+}
+
+.star-dot-five {
+  animation-delay: -1.8s;
+}
+
+.star-dot-six {
+  animation-delay: -2.2s;
+}
+
+.star-dot-seven {
+  animation-delay: -0.9s;
+}
+
+.star-dot-eight {
+  animation-delay: -3.8s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background-shine,
+  .star-dot {
+    animation: none;
+  }
+}

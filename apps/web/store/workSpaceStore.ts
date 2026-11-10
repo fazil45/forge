@@ -14,9 +14,9 @@ type WorkSpaceState = {
     logs: string;
     reset: () => void;
     setActive:(path:string | null) => void;
-    openFile: (path: string) => void;
+    startFile: (path: string) => void;
     appendToFile: (path: string, text: string) => void;
-    closeFile: (path: string) => void;
+    closeFile: (path: string, content?: string) => void;
     editFile: (path: string, content: string) => void;
     setPreviewUrl: (url: string | null) => void;
     appendLog: (text: string) => void;
@@ -33,8 +33,9 @@ export const useWorkspaceStore = create<WorkSpaceState>((set) => ({
     previewUrl: null, logs: "" }),
 
     appendToFile: (path,text) => set((state) => ({files: {...state.files,[path]: (state.files[path] ?? "") + text}})),
-    closeFile: (path) => set((state) => ({
-        files: {...state.files,[path]: cleanFile(state.files[path] ?? "")},
+
+    closeFile: (path, content) => set((state) => ({
+        files: {...state.files,[path]: cleanFile(content ?? state.files[path] ?? "")},
         streamingPath: state.streamingPath === path ? null : state.streamingPath
     })),
 
@@ -46,9 +47,10 @@ export const useWorkspaceStore = create<WorkSpaceState>((set) => ({
 
     setActive: (path) => set({ activePath: path }),
 
-    openFile: (path) => set((state) => ({
-        files: { ...state.files, [path]: state.files[path] ?? "" },
-        activePath: path,
+    startFile: (path) => set((state) => ({
+        files: { ...state.files, [path]: "" },
+        activePath: state.activePath ?? path,
         streamingPath: path,
-    }))
+    })),
+
 }));

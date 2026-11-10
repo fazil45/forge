@@ -1,7 +1,7 @@
 export type ParserEvent = {
   onFileOpen?: (path: string) => void;
   onFileContent?: (path: string, text: string) => void;
-  onFileClose?: (path: string) => void;
+  onFileClose?: (path: string, text: string) => void;
   onShell?: (command: string) => void;
 };
 
@@ -19,6 +19,7 @@ export class ArtifactParser {
   private buffer: string = "";
   private mode: "outside" | "file" | "shell" | "skip" = "outside";
   private path: string = "";
+  private fileContent: string = "";
   private shell: string = "";
   private events: ParserEvent;
 
@@ -72,6 +73,7 @@ export class ArtifactParser {
       if (!path) return true;
       this.mode = "file";
       this.path = path.replace(/^\.?\//, "");
+      this.fileContent = "";
       this.events.onFileOpen?.(this.path);
     } else if (type === "shell") {
       this.mode = "shell";
@@ -100,12 +102,16 @@ export class ArtifactParser {
   private emit(text: string) {
     if (!text) return;
     if (this.mode === "file") {
+      this.fileContent += text;
       this.events.onFileContent?.(this.path, text);
     } else if (this.mode === "shell") this.shell += text;
   }
 
   private finish() {
-    if (this.mode === "file") this.events.onFileClose?.(this.path);
+    if (this.mode === "file") {
+      this.events.onFileClose?.(this.path, this.fileContent);
+      this.fileContent = "";
+    }
     else if (this.mode === "shell" && this.shell.trim())
       this.events.onShell?.(this.shell.trim());
     this.mode = "outside";

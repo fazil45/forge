@@ -4,6 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, TerminalSquare } from "lucide-react";
 import { useWorkspaceStore } from "../store/workSpaceStore";
 
+const lineClass = (line: string) => {
+  if (/error|failed|fatal/i.test(line)) return "text-[#f08b9b]";
+  if (/warn|warning/i.test(line)) return "text-[#f0c674]";
+  if (/success|ready|compiled|done/i.test(line)) return "text-[#75d8ad]";
+  if (/^\s*[$>]/.test(line)) return "text-[#a99afc]";
+  return "text-[#9a98a5]";
+};
+
 export function Terminal() {
   const logs = useWorkspaceStore((s) => s.logs);
   const ref = useRef<HTMLPreElement>(null);
@@ -22,8 +30,12 @@ export function Terminal() {
         </span>
       </button>
       {open && (
-        <pre ref={ref} className="h-[calc(100%-2.5rem)] overflow-auto p-3 font-mono text-[11px] leading-relaxed text-[#9a98a5]">
-          {logs || "Terminal output will appear here…"}
+        <pre ref={ref} className="h-[calc(100%-2.5rem)] overflow-auto p-3 font-mono text-[11px] leading-relaxed">
+          {(logs || "Terminal output will appear here…").split("\n").map((line, index) => (
+            <span key={`${index}-${line}`} className={`block ${lineClass(line)}`}>
+              {line || " "}
+            </span>
+          ))}
         </pre>
       )}
     </section>
