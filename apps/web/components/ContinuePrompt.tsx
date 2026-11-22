@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Loader2 } from "lucide-react";
 
 export function ContinuePrompt({
   disabled,
@@ -22,37 +22,47 @@ export function ContinuePrompt({
 
   return (
     <form onSubmit={submit} className="shrink-0 border-t border-[#292b35] p-3">
-      <label htmlFor="continue-prompt" className="mb-2 block text-[10px] text-[#777580]">
-        Continue building
+      <label
+        htmlFor="continue-prompt"
+        className="mb-2 flex items-center gap-1.5 text-[10px] text-[#777580]"
+      >
+        {disabled && <Loader2 size={11} className="animate-spin text-[#a99afc]" />}
+        <span>{disabled ? "Building your changes…" : "Continue building"}</span>
       </label>
-          <div className="flex items-end gap-2 rounded-lg border border-[#292b35] bg-[#171921] p-2 focus-within:border-[#5b4e8d]">
-            <textarea
-              id="continue-prompt"
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-              placeholder="Ask for another change..."
-              disabled={disabled}
-              rows={2}
-              className="min-w-0 flex-1 resize-none bg-transparent px-1 text-[11px] leading-relaxed text-white outline-none placeholder:text-[#656370] disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={disabled || !prompt.trim()}
-              aria-label="Send continuation prompt"
-              className="grid size-7 shrink-0 place-items-center rounded-md bg-[#8c82d8] text-white transition hover:bg-[#a99afc] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ArrowUp size={14} />
-            </button>
-          </div>
-          <p className="mt-1 text-[9px] text-[#656370]">
-            Enter to send · Shift+Enter for a new line
-          </p>
+      <div
+        className={`flex items-end gap-2 rounded-lg border bg-[#171921] p-2 transition ${
+          disabled
+            ? "border-[#4a426b] shadow-[0_0_0_1px_rgba(169,154,252,.08)]"
+            : "border-[#292b35] focus-within:border-[#5b4e8d]"
+        }`}
+      >
+        <textarea
+          id="continue-prompt"
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder={disabled ? "Working on your changes…" : "Ask for another change..."}
+          disabled={disabled}
+          rows={2}
+          className="min-w-0 flex-1 resize-none bg-transparent px-1 text-[11px] leading-relaxed text-white outline-none placeholder:text-[#656370] disabled:cursor-wait disabled:opacity-60"
+        />
+        <button
+          type="submit"
+          disabled={disabled || !prompt.trim()}
+          aria-label={disabled ? "Building changes" : "Send continuation prompt"}
+          className="grid size-7 shrink-0 place-items-center rounded-md bg-[#8c82d8] text-white transition hover:bg-[#a99afc] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {disabled ? <Loader2 size={14} className="animate-spin" /> : <ArrowUp size={14} />}
+        </button>
+      </div>
+      <p className="mt-1 text-[9px] text-[#656370]">
+        {disabled ? "The model is thinking and writing files…" : "Enter to send · Shift+Enter for a new line"}
+      </p>
     </form>
   );
 }

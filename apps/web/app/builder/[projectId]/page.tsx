@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -12,22 +12,29 @@ import {
   Sparkles,
   TerminalSquare,
 } from "lucide-react";
-import { usePromptStore } from "../../store/PromptStore";
-import { useWorkspaceStore } from "../../store/workSpaceStore";
-import { ArtifactParser } from "../../lib/artifactParser";
-import { enqueue, initWebContainer, writeFile } from "../../lib/webcontainer";
-import { FileTree } from "../../components/FileTree";
-import { ContinuePrompt } from "../../components/ContinuePrompt";
-import { CodeEditor } from "../../components/CodeEditor";
-import { Preview } from "../../components/Preview";
-import { Terminal } from "../../components/Terminal";
+import { usePromptStore } from "../../../store/PromptStore";
+import { useWorkspaceStore } from "../../../store/workSpaceStore";
+import { ArtifactParser } from "../../../lib/artifactParser";
+import {
+  enqueue,
+  initWebContainer,
+  writeFile,
+} from "../../../lib/webcontainer";
+import { FileTree } from "../../../components/FileTree";
+import { ContinuePrompt } from "../../../components/ContinuePrompt";
+import { CodeEditor } from "../../../components/CodeEditor";
+import { Preview } from "../../../components/Preview";
+import { Terminal } from "../../../components/Terminal";
+import { useProjectStore } from "../../../store/ProjectStore";
 
 const MARKERS = /<!--(?:TRUNCATED|ERROR)-->/g;
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 const ws = useWorkspaceStore.getState;
 
 export default function BuilderPage() {
+  const { projectId } = useParams<{ projectId: string }>();
   const router = useRouter();
+  const { activeProject, fetchProject } = useProjectStore();
   const {
     chatMessages,
     uiPrompts,
@@ -35,8 +42,7 @@ export default function BuilderPage() {
     addChatMessages,
     building,
     setBuilding,
-  } =
-    usePromptStore();
+  } = usePromptStore();
   const [tab, setTab] = useState<"code" | "preview" | "terminal">("code");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const controllerRef = useRef<AbortController | null>(null);
@@ -44,7 +50,10 @@ export default function BuilderPage() {
 
   const continueBuilding = async (prompt: string) => {
     if (building) return;
-    const messages = [...usePromptStore.getState().chatMessages, { role: "user" as const, content: prompt }];
+    const messages = [
+      ...usePromptStore.getState().chatMessages,
+      { role: "user" as const, content: prompt },
+    ];
     const parser = new ArtifactParser({
       onFileOpen: (p) => ws().startFile(p),
       onFileContent: (p, t) => ws().appendToFile(p, t),
@@ -73,15 +82,19 @@ export default function BuilderPage() {
           : []),
       ]);
     }
-    if (result?.errored) toast.error("The model returned no output. Try again.");
+    if (result?.errored)
+      toast.error("The model returned no output. Try again.");
     if (result?.truncated) toast.warning("Output was cut off.");
   };
 
+  const fetchingProject = async () => {
+    if (!projectId) return;
+    await fetchProject(projectId);
+  };
+
   useEffect(() => {
-    if (chatMessages.length === 0) {
-      router.replace("/"); // page was refreshed, store is empty
-      return;
-    }
+    fetchingProject();
+
     if (startedRef.current) return; // React Strict Mode runs effects twice in dev
     startedRef.current = true;
 
@@ -94,12 +107,23 @@ export default function BuilderPage() {
         onFileContent: (p: string, t: string) => ws().appendToFile(p, t),
         onFileClose: (p: string, content: string) => ws().closeFile(p, content),
       };
-      console.log(base);
-      const starter = new ArtifactParser(base);
-      console.log("Starter", starter);
-      console.log("UI Prompts", uiPrompts);
-      starter.feed(uiPrompts[0] ?? "");
-      starter.end();
+
+      if (!projectId || !activeProject) {
+        const starter = new ArtifactParser(base);
+        starter.feed(uiPrompts[0] ?? "");
+        starter.end();
+      } else if (typeof activeProject.files === "string") {
+        const saved = new ArtifactParser(base);
+        saved.feed(activeProject.files);
+        saved.end();
+      } else if (
+        activeProject.files &&
+        typeof activeProject.files === "object"
+      ) {
+        for (const [path, content] of Object.entries(activeProject.files)) {
+          if (typeof content === "string") ws().closeFile(path, content);
+        }
+      }
 
       // 2. Boot WebContainer: mount starter, npm install, npm run dev
       initWebContainer(ws().files, {
@@ -116,7 +140,11 @@ export default function BuilderPage() {
         onShell: (cmd) => enqueue(cmd),
       });
 
-      console.log("Parser", parser);
+      if (projectId && activeProject) {
+        setBuilding(false);
+        setTab("preview");
+        return;
+      }
 
       controllerRef.current = new AbortController();
       setBuilding(true);
@@ -127,8 +155,6 @@ export default function BuilderPage() {
         controllerRef.current.signal,
       );
 
-      console.log("Result", result);
-
       parser.end();
       setBuilding(false);
       if (result?.errored)
@@ -136,6 +162,10 @@ export default function BuilderPage() {
       if (result?.truncated) toast.warning("Output was cut off.");
       if (result && !result.errored) setTab("preview");
     };
+
+    if (activeProject?.status === "GENERATING") {
+
+    }
 
     run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,7 +195,9 @@ export default function BuilderPage() {
           <span className="h-4 w-px bg-[#292b35]" />
           <div className="flex min-w-0 items-center gap-2 text-xs">
             <Sparkles size={14} className="shrink-0 text-[#a99afc]" />
-            <span className="truncate text-[#bdb9c8]">Untitled project</span>
+            <span className="truncate text-[#bdb9c8]">
+              {activeProject?.name ?? "Untitled project"}
+            </span>
           </div>
           <div className="ml-1 flex rounded-lg border border-[#292b35] bg-[#171921] p-0.5 sm:ml-2">
             <button className={tabClass("code")} onClick={() => setTab("code")}>
@@ -212,28 +244,44 @@ export default function BuilderPage() {
             sidebarOpen ? "w-64" : "w-10"
           }`}
         >
-          <div className={`flex h-12 shrink-0 items-center border-b border-[#20222b] ${
-            sidebarOpen ? "justify-between px-4" : "justify-center"
-          }`}>
-            {sidebarOpen && <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-[#aaa6b5]">
-                Explorer
-              </p>
-              <p className="mt-0.5 text-[10px] text-[#656370]">Project files</p>
-            </div>}
-            {sidebarOpen && <span className="rounded-full bg-[#211e36] px-2 py-1 text-[10px] text-[#a99afc]">
-              Live
-            </span>}
+          <div
+            className={`flex h-12 shrink-0 items-center border-b border-[#20222b] ${
+              sidebarOpen ? "justify-between px-4" : "justify-center"
+            }`}
+          >
+            {sidebarOpen && (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-[#aaa6b5]">
+                  Explorer
+                </p>
+                <p className="mt-0.5 text-[10px] text-[#656370]">
+                  Project files
+                </p>
+              </div>
+            )}
+            {sidebarOpen && (
+              <span className="rounded-full bg-[#211e36] px-2 py-1 text-[10px] text-[#a99afc]">
+                Live
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label={sidebarOpen ? "Collapse file explorer" : "Expand file explorer"}
+              aria-label={
+                sidebarOpen ? "Collapse file explorer" : "Expand file explorer"
+              }
               className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[#8d8a98] transition hover:bg-[#211f2b] hover:text-white"
             >
-              {sidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
+              {sidebarOpen ? (
+                <PanelLeftClose size={15} />
+              ) : (
+                <PanelLeftOpen size={15} />
+              )}
             </button>
           </div>
-          <div className={`min-h-0 flex-1 overflow-auto p-3 ${!sidebarOpen ? "invisible" : ""}`}>
+          <div
+            className={`min-h-0 flex-1 overflow-auto p-3 ${!sidebarOpen ? "invisible" : ""}`}
+          >
             <FileTree />
           </div>
           <div className={!sidebarOpen ? "invisible" : ""}>
@@ -242,7 +290,6 @@ export default function BuilderPage() {
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <section className="min-h-0 flex-1 bg-[#0d0f13]">
-            {/* both stay mounted so the iframe doesn't reload on tab switch */}
             <div className={tab === "code" ? "h-full" : "hidden"}>
               <CodeEditor />
             </div>

@@ -1,0 +1,21 @@
+{
+  "name": "@repo/artifact",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./web": {
+      "import": "./src/parser.web.ts"
+    },
+    "./api": {
+      "import": "./src/parser.api.ts"
+    }
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}
+

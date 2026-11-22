@@ -20,8 +20,8 @@ export function Terminal() {
     ref.current?.scrollTo({ top: ref.current.scrollHeight });
   }, [logs]);
   return (
-    <section className={`shrink-0 border-t border-[#292b35] bg-[#0a0b0e] ${open ? "h-36" : "h-10"}`}>
-      <button onClick={() => setOpen(!open)} className="flex h-10 w-full cursor-pointer items-center justify-between border-b border-[#20222b] px-3 text-left">
+    <section className={`shrink-0 border-t border-[#292b35] bg-[#0a0b0e] ${open ? "h-full" : "h-8"}`}>
+      <button onClick={() => setOpen(!open)} className="flex h-8 w-full cursor-pointer items-center justify-between border-b border-[#20222b] px-3 text-left">
         <span className="flex items-center gap-2 text-[11px] font-medium text-[#a4a1ac]">
           <TerminalSquare size={14} className="text-[#8c82d8]" /> Terminal
         </span>
@@ -30,7 +30,7 @@ export function Terminal() {
         </span>
       </button>
       {open && (
-        <pre ref={ref} className="h-[calc(100%-2.5rem)] overflow-auto p-3 font-mono text-[11px] leading-relaxed">
+        <pre ref={ref} className="h-[calc(100%-2rem)] overflow-auto p-3 font-mono text-[11px] leading-relaxed">
           {(logs || "Terminal output will appear here…").split("\n").map((line, index) => (
             <span key={`${index}-${line}`} className={`block ${lineClass(line)}`}>
               {line || " "}

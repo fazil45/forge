@@ -111,8 +111,7 @@ export class ArtifactParser {
     if (this.mode === "file") {
       this.events.onFileClose?.(this.path, this.fileContent);
       this.fileContent = "";
-    }
-    else if (this.mode === "shell" && this.shell.trim())
+    } else if (this.mode === "shell" && this.shell.trim())
       this.events.onShell?.(this.shell.trim());
     this.mode = "outside";
   }

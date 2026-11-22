@@ -1,0 +1,48 @@
+// use prisma-8
+enum ProjectStatus {
+  GENERATING
+  DONE
+  FAILED
+}
+
+enum Role {
+  USER
+  ASSISTANT
+}
+
+model User {
+  id        String             @id @onCreate(uuid())
+  email     String             @unique
+  name      String?
+  password  String
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+  projects  Project[]
+}
+
+model Project {
+  id        String             @id @onCreate(uuid())
+  name      String
+  template  String
+  status    ProjectStatus      @default(GENERATING)
+  files     Json               @default(json`{}`)
+  user      User               @relation(fields: [userId], references: [id])
+  userId    String
+  messages  Message[]
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@index([updatedAt])
+}
+
+model Message {
+  id        String             @id @onCreate(uuid())
+  content   String
+  role      Role
+  project   Project            @relation(fields: [projectId], references: [id])
+  projectId String
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@index([projectId, createdAt])
+}

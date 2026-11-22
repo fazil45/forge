@@ -26,7 +26,6 @@ const beforeMount: BeforeMount = (monaco) => {
 export function CodeEditor() {
   const activePath = useWorkspaceStore((s) => s.activePath);
   const content = useWorkspaceStore((s) => (s.activePath ? s.files[s.activePath] ?? "" : ""));
-  console.log("Active Path",activePath)
   const streamingPath = useWorkspaceStore((s) => s.streamingPath);
   const editFile = useWorkspaceStore((s) => s.editFile);
 

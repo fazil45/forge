@@ -1,0 +1,175 @@
+import { Router, type Request, type Response } from "express";
+import {} from "@repo/artifact/api";
+import { db } from "@repo/db";
+import { randomName } from "./utils/randomName";
+
+export const router: Router = Router();
+
+export const createProject = async (req: Request, res: Response) => {
+  try {
+    const template = req.body.template;
+
+    console.log("Template received", template);
+
+    if (!template) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Template is required" });
+    }
+
+    const project = await db.orm.public.Project.create({
+      name: randomName(),
+      template: template,
+      userId: "9941aaa2-1957-4723-8570-dde90753005f",
+      files: {},
+      status: "GENERATING",
+    });
+
+    if (!project) {
+      return res
+        .status(500)
+        .json({ success: false, message: "Failed to create project" });
+    }
+
+    res.json({
+      success: true,
+      message: "Project created successfully",
+      projectId: project.id,
+      projectName: project.name,
+    });
+  } catch (error) {
+    console.error("Error during project creation:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+const saveAIResponseInDatabase = async (req: Request, res: Response) => {
+  try {
+    const { projectId, data, status } = req.body;
+    if (!projectId || !data || !status) {
+      return res.status(400).json({
+        success: false,
+        message: "Project ID, prompt, and response are required",
+      });
+    }
+
+    const updateResponse = await db.orm.public.Project.where({
+      id: projectId,
+    }).update({ files: data,status: status });
+
+    res.json({
+      success: true,
+      message: "AI response saved successfully",
+      updatedResponse: updateResponse,
+    });
+  } catch (error) {
+    console.error("Error saving AI response in database:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+export const getProjectById = async (req: Request, res: Response) => {
+  try {
+    const projectId = req.params["projectId"] as string;
+    if (!projectId) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Project ID is required" });
+    }
+
+    const project = await db.orm.public.Project.first({
+      id: projectId,
+    });
+
+    if (!project) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Project not found" });
+    }
+
+    res.json({
+      success: true,
+      project: project,
+    });
+  } catch (error) {
+    console.error("Error fetching project by ID:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+export const getProjects = async (_req: Request, res: Response) => {
+  try {
+    const projects = await db.orm.public.Project
+      .orderBy((project) => project.updatedAt.desc())
+      .all();
+
+    res.json({
+      success: true,
+      projects,
+    });
+  } catch (error) {
+    console.error("Error fetching projects:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+export const getProjectDataById = async (req: Request, res: Response) => {
+  try {
+    const projectId = req.params["projectId"] as string;
+    if (!projectId) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Project ID is required" });
+    }
+
+    const prompt = req.body.prompt;
+    if (!prompt) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Prompt is required" });
+    }
+
+    const project = await db.orm.public.Project.first({
+      id: projectId,
+    });
+
+    if (!project) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Project not found" });
+    }
+
+    if (prompt) {
+      await db.orm.public.Message.create({
+        content: prompt,
+        projectId: projectId,
+        role: "USER",
+      });
+    }
+
+    const request =
+      prompt ??
+      (
+        await db.orm.public.Message.orderBy((m) => m.createdAt.desc())
+          .where({
+            projectId: projectId,
+            role: "USER",
+          })
+          .first()
+      )?.content;
+
+    if (!request) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Prompt is required" });
+    }
+  } catch (error) {}
+};
+
+router.post("/create", createProject);
+router.post("/save-ai-response", saveAIResponseInDatabase);
+router.get("/", getProjects);
+router.get("/:projectId", getProjectById);
+router.post("/:projectId/data", getProjectDataById);
+
+export default router;

@@ -1,22 +1,30 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
+import { Folder, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "../components/Button";
 import "./globals.css";
 import { usePromptStore } from "../store/PromptStore";
 import { useRouter } from "next/navigation";
+import { AuthCard } from "../components/AuthCard";
+import { useProjectStore } from "../store/ProjectStore";
 
 const starters = ["Personal finance app", "Portfolio site", "Team workspace"];
 
 export default function Page() {
   const router = useRouter();
-  const {
-    building,
-    findTemplate,
-    setBuilding,
-    setMessage,
-    startChat,
-  } = usePromptStore();
+  const [authOpen, setAuthOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const { building, findTemplate, setBuilding, setMessage, startChat } =
+    usePromptStore();
+  const { createProject,activeProject, updateProject, projects, fetchProjects, fetchProject } =
+    useProjectStore();
+
+  useEffect(() => {
+    void fetchProjects();
+  }, [fetchProjects]);
+
   const choose = (name: string) =>
     name === "Personal finance app"
       ? "A calm personal finance app with spending insights and savings goals."
@@ -24,44 +32,75 @@ export default function Page() {
         ? "A bold portfolio site for a product designer with selected work and a contact form."
         : "A lightweight project management app for a distributed team.";
 
-  const promptForm = useForm({
-    defaultValues: {
-      prompt: "",
-    },
-    onSubmit: async ({ value }) => {
-      console.log(value);
-      const prompt = value.prompt.trim();
+  const openProject = async (projectId: string) => {
+    await fetchProject(projectId);
+    if (!activeProject) return;
 
+    usePromptStore.setState({
+      chatMessages: [
+        {
+          role: "assistant",
+          content: typeof activeProject.files === "string" ? activeProject.files : "",
+        },
+      ],
+      uiPrompts: [activeProject.template],
+      message: activeProject.name,
+    });
+    router.push(`/builder/${projectId}`);
+  };
+
+  const promptForm = useForm({
+    defaultValues: { prompt: "" },
+    onSubmit: async ({ value }) => {
+      const prompt = value.prompt.trim();
       if (!prompt) return;
 
       try {
         setMessage(prompt);
         setBuilding(true);
-        const messages = await findTemplate(prompt);
-        setBuilding(false);
+        const response = await findTemplate(prompt);
+        if (!response?.messages || !response?.uiPrompts) {
+          setBuilding(false);
+          return;
+        }
 
-        if (!messages) return;
+        const projectId = await createProject(
+          response.uiPrompts as unknown as string[],
+        );
+        if (!projectId) {
+          setBuilding(false);
+          return;
+        }
+
         let streamedMessage = "";
+        let redirected = false;
         await startChat(
-          messages,
+          response.messages,
           (chunk) => {
             streamedMessage += chunk as string;
             setMessage(streamedMessage);
+            if (!redirected) {
+              redirected = true;
+              setBuilding(false);
+              router.push(`/builder/${projectId}`);
+            }
           },
           new AbortController().signal,
         );
-        router.push("/builder");
+        await updateProject(projectId, streamedMessage, "DONE");
       } catch (error) {
-        console.log(error);
+        console.error(error);
+        setBuilding(false);
       }
     },
   });
+
   return (
-    <main className="min-h-screen relative overflow-hidden bg-[radial-gradient(circle_at_50%_18%,#272043_0,transparent_34%),radial-gradient(circle_at_90%_80%,#17172a_0,transparent_30%),#0d0f13] text-[#f4f2f7]">
-      <div className="bg-[#231D3C] -top-15 right-1/3 h-[45%] rounded-full blur-2xl w-[35%] absolute" />
+    <main className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_50%_18%,#272043_0,transparent_34%),radial-gradient(circle_at_90%_80%,#17172a_0,transparent_30%),#0d0f13] text-[#f4f2f7]">
+      <div className="absolute -top-15 right-1/3 h-[45%] w-[35%] rounded-full bg-[#231D3C] blur-2xl" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="background-shine absolute -left-[18%] top-[8%] h-130 w-130 rounded-full" />
-        <div className="absolute -right-[12%] top-[42%] h-105 w-105 rounded-full bg-[#302866]/25 blur-3xl" />
+        <div className="background-shine absolute left-[-18%] top-[8%] h-130 w-130 rounded-full" />
+        <div className="absolute right-[-12%] top-[42%] h-105 w-105 rounded-full bg-[#302866]/25 blur-3xl" />
         <span className="star-dot star-dot-one absolute left-[14%] top-[24%]" />
         <span className="star-dot star-dot-two absolute right-[18%] top-[17%]" />
         <span className="star-dot star-dot-three absolute right-[9%] top-[68%]" />
@@ -71,31 +110,106 @@ export default function Page() {
         <span className="star-dot star-dot-seven absolute right-[34%] top-[82%]" />
         <span className="star-dot star-dot-eight absolute right-[5%] top-[35%]" />
       </div>
+
+      {projects.length > 0 && (
+        <aside
+          className={`fixed bottom-0 left-0 top-0 z-20 flex flex-col overflow-hidden  border border-[#292b35] bg-[#111217]/95 shadow-[0_18px_50px_rgba(0,0,0,.28)] backdrop-blur-xl transition-[width,transform] duration-200 ${
+            sidebarOpen ? "w-60 translate-x-0" : "w-12 translate-x-0"
+          }`}
+        >
+          <div className={`flex h-14 shrink-0 items-center border-b border-[#292b35] ${
+            sidebarOpen ? "justify-between px-3" : "justify-center"
+          }`}>
+            {sidebarOpen && (
+              <div>
+                <p className="text-[9px] font-semibold uppercase tracking-[.14em] text-[#777382]">
+                  Workspace
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-[#dcd8e7]">
+                  Previous projects
+                </p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-label={sidebarOpen ? "Collapse projects" : "Expand projects"}
+              className="grid size-8 cursor-pointer place-items-center rounded-md text-[#777382] hover:bg-[#24232f] hover:text-white"
+            >
+              {sidebarOpen ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
+            </button>
+          </div>
+
+          {sidebarOpen ? (
+            <div className="flex-1 overflow-y-auto p-2">
+              {projects.map((project) => (
+                <button
+                  key={project.id}
+                  onClick={() => router.push(`/builder/${project.id}`)}
+                  className="group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[#aaa6b5] transition hover:bg-[#1d1b29] hover:text-[#eceaf2]"
+                >
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md border border-[#39364a] bg-[#232236] text-[#aaa0ef]">
+                    <Folder size={12} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[11px]">
+                    {project.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-2 pt-2">
+              {projects.slice(0, 8).map((project) => (
+                <button
+                  key={project.id}
+                  onClick={() => void openProject(project.id)}
+                  title={project.name}
+                  className="grid size-8 cursor-pointer place-items-center rounded-md text-[#777382] hover:bg-[#24232f] hover:text-[#c9c6d4]"
+                >
+                  <Folder size={14} />
+                </button>
+              ))}
+            </div>
+          )}
+        </aside>
+      )}
+
       <header className="relative z-10 mx-auto flex h-18 max-w-295 items-center justify-between px-7">
         <div className="flex items-center gap-2.5">
-          <span className="text-[18px] font-bold tracking-[-.03em]">
+          <span className="text-[18px] ml-12 font-bold tracking-[-.03em]">
             Forge<span className="text-[#a99afc]">.</span>
           </span>
         </div>
         <nav className="flex items-center gap-6 text-xs text-[#858291]">
+          {projects.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((open) => !open)}
+              className="cursor-pointer hover:text-white"
+            >
+              Projects
+            </button>
+          )}
           <button className="cursor-pointer hover:text-white">Templates</button>
-          <button className="cursor-pointer hover:text-white">
-            How it works
-          </button>
-          <button className="cursor-pointer rounded-md border border-[#393444] px-3 py-2 text-[#d8d4e3]">
+          <button className="cursor-pointer hover:text-white">How it works</button>
+          <button
+            onClick={() => setAuthOpen(true)}
+            className="cursor-pointer rounded-md border border-[#393444] px-3 py-2 text-[#d8d4e3]"
+          >
             Sign in
           </button>
         </nav>
       </header>
+
       <section className="relative z-10 flex min-h-[calc(100vh-140px)] flex-col items-center px-5 pb-18 pt-12 text-center">
         <div className="flex items-center gap-2 rounded-full border border-[#39305c] bg-[#1c1930] px-3 py-2 text-[10px] uppercase tracking-[.08em] text-[#aaa1d4]">
-          <span className="size-1.5 rounded-full bg-[#75d8ad] shadow-[0_0_10px_#75d8ad]" />{" "}
+          <span className="size-1.5 rounded-full bg-[#75d8ad] shadow-[0_0_10px_#75d8ad]" />
           AI-powered product builder
         </div>
         <div className="relative">
-          <div className="absolute w-px h-36 bg-linear-to-b from-neutral-700 via-[#5960BF] to-neutral-700 left-1 top-12" />
-          <div className="absolute w-px h-36 bg-linear-to-b from-neutral-700 via-[#5960BF] to-neutral-700 right-1 top-12" />
-          <h1 className="my-7 text-[clamp(42px,6vw,76px)] font-bold leading-[.98] tracking-[-.065em] mx-36">
+          <div className="absolute left-1 top-12 h-36 w-px bg-linear-to-b from-neutral-700 via-[#5960BF] to-neutral-700" />
+          <div className="absolute right-1 top-12 h-36 w-px bg-linear-to-b from-neutral-700 via-[#5960BF] to-neutral-700" />
+          <h1 className="mx-36 my-7 text-[clamp(42px,6vw,76px)] font-bold leading-[.98] tracking-[-.065em]">
             Turn your idea into
             <br />
             <em className="not-italic text-[#a99afc]">a working product.</em>
@@ -108,8 +222,8 @@ export default function Page() {
         <div className="relative w-full max-w-170 rounded-2xl border border-[#39305a] bg-[#171620] p-1 text-left shadow-[0_18px_60px_rgba(0,0,0,.24)] transition-colors focus-within:border-[#8174d0] focus-within:shadow-[0_0_0_3px_rgba(169,154,252,.12),0_18px_60px_rgba(0,0,0,.24)]">
           <div className="relative z-20 w-full rounded-xl bg-[#171620] p-4">
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
+              onSubmit={(event) => {
+                event.preventDefault();
                 promptForm.handleSubmit();
               }}
             >
@@ -118,9 +232,7 @@ export default function Page() {
                 children={(field) => (
                   <div>
                     <textarea
-                      onChange={(e) => {
-                        field.handleChange(e.target.value);
-                      }}
+                      onChange={(event) => field.handleChange(event.target.value)}
                       value={field.state.value}
                       disabled={building}
                       aria-label="Describe what you want to build"
@@ -148,17 +260,18 @@ export default function Page() {
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[10px] text-[#6f6d79]">
           <span>Try an idea</span>
-          {starters.map((s) => (
+          {starters.map((starter) => (
             <button
-              key={s}
-              onClick={() => promptForm.setFieldValue("prompt", choose(s))}
+              key={starter}
+              onClick={() => promptForm.setFieldValue("prompt", choose(starter))}
               className="cursor-pointer rounded-full border border-[#2b2d37] bg-[#161820] px-2.5 py-1.5 text-[#96939f] hover:border-[#625789] hover:text-[#dbd5ee]"
             >
-              {s}
+              {starter}
             </button>
           ))}
         </div>
       </section>
+
       <div className="relative z-10 mx-auto flex max-w-295 justify-between px-7 pb-7 text-[11px] text-[#676572]">
         <span>From idea to interface</span>
         <div>
@@ -169,6 +282,12 @@ export default function Page() {
           <b className="font-medium text-[#afa6dc]">03</b> Refine
         </div>
       </div>
+
+      {authOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#08090d]/75 p-5 backdrop-blur-sm">
+          <AuthCard onClose={() => setAuthOpen(false)} />
+        </div>
+      )}
     </main>
   );
 }

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import axios, { isAxiosError } from "axios";
 import { BACKEND_URL } from "../utils/imports";
 import { toast } from "sonner";
+import { useProjectStore } from "./ProjectStore";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -19,7 +20,7 @@ type PromptStore = {
   addChatMessages: (messages: ChatMessage[]) => void;
   chatMessages: ChatMessage[]; // returned by /template, sent to /chat
   uiPrompts: string[]; // starter files for the editor / WebContainer
-  findTemplate: (prompt: string) => Promise<ChatMessage[] | null>;
+  findTemplate: (prompt: string) => Promise<{ messages: ChatMessage[]; uiPrompts: string[]; } | null>;
   startChat: (
     messages: ChatMessage[],
     onChunk: (text: string) => void,
@@ -52,15 +53,14 @@ export const usePromptStore = create<PromptStore>((set) => ({
 
   findTemplate: async (prompt) => {
     try {
-      const { data } = await axios.post(`${BACKEND_URL}/template`, { prompt });
+      const { data } = await axios.post(`${BACKEND_URL}/template`, { prompt })
 
       if (!data.success) {
         toast.error(data.error || DEFAULT_ERROR);
         return null;
       }
-
       set({ chatMessages: data.messages, uiPrompts: data.uiPrompts });
-      return data.messages as ChatMessage[];
+      return { messages: data.messages as ChatMessage[], uiPrompts: data.uiPrompts as string[] };
     } catch (error) {
       showError(error);
       return null;
