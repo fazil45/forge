@@ -16,9 +16,9 @@ export default function Page() {
   const router = useRouter();
   const [authOpen, setAuthOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const { building, findTemplate, setBuilding, setMessage, startChat } =
+  const { building, findTemplate, setBuilding, setMessage } =
     usePromptStore();
-  const { createProject,activeProject, updateProject, projects, fetchProjects, fetchProject } =
+  const { createProject, projects, fetchProjects, fetchProject } =
     useProjectStore();
 
   useEffect(() => {
@@ -33,18 +33,18 @@ export default function Page() {
         : "A lightweight project management app for a distributed team.";
 
   const openProject = async (projectId: string) => {
-    await fetchProject(projectId);
-    if (!activeProject) return;
+    const project = await fetchProject(projectId);
+    if (!project) return;
 
     usePromptStore.setState({
       chatMessages: [
         {
           role: "assistant",
-          content: typeof activeProject.files === "string" ? activeProject.files : "",
+          content: typeof project.files === "string" ? project.files : "",
         },
       ],
-      uiPrompts: [activeProject.template],
-      message: activeProject.name,
+      uiPrompts: [project.template],
+      message: project.name,
     });
     router.push(`/builder/${projectId}`);
   };
@@ -72,22 +72,12 @@ export default function Page() {
           return;
         }
 
-        let streamedMessage = "";
-        let redirected = false;
-        await startChat(
-          response.messages,
-          (chunk) => {
-            streamedMessage += chunk as string;
-            setMessage(streamedMessage);
-            if (!redirected) {
-              redirected = true;
-              setBuilding(false);
-              router.push(`/builder/${projectId}`);
-            }
-          },
-          new AbortController().signal,
-        );
-        await updateProject(projectId, streamedMessage, "DONE");
+        usePromptStore.setState({
+          chatMessages: response.messages,
+          uiPrompts: response.uiPrompts,
+        });
+        setBuilding(false);
+        router.push(`/builder/${projectId}`);
       } catch (error) {
         console.error(error);
         setBuilding(false);

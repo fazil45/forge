@@ -7,7 +7,13 @@ export const router: Router = Router();
 
 export const createProject = async (req: Request, res: Response) => {
   try {
-    const template = req.body.template;
+    const templateValue = req.body.template;
+    const template =
+      typeof templateValue === "string"
+        ? templateValue
+        : Array.isArray(templateValue)
+          ? templateValue.find((item) => typeof item === "string") ?? ""
+          : "";
 
     console.log("Template received", template);
 
@@ -122,13 +128,6 @@ export const getProjectDataById = async (req: Request, res: Response) => {
         .json({ success: false, message: "Project ID is required" });
     }
 
-    const prompt = req.body.prompt;
-    if (!prompt) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Prompt is required" });
-    }
-
     const project = await db.orm.public.Project.first({
       id: projectId,
     });
@@ -139,6 +138,7 @@ export const getProjectDataById = async (req: Request, res: Response) => {
         .json({ success: false, message: "Project not found" });
     }
 
+    const prompt = typeof req.body.prompt === "string" ? req.body.prompt.trim() : "";
     if (prompt) {
       await db.orm.public.Message.create({
         content: prompt,
@@ -147,23 +147,23 @@ export const getProjectDataById = async (req: Request, res: Response) => {
       });
     }
 
-    const request =
-      prompt ??
-      (
-        await db.orm.public.Message.orderBy((m) => m.createdAt.desc())
-          .where({
-            projectId: projectId,
-            role: "USER",
-          })
-          .first()
-      )?.content;
+    const messages = await db.orm.public.Message
+      .where({ projectId })
+      .orderBy((message) => message.createdAt.asc())
+      .all();
 
-    if (!request) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Prompt is required" });
-    }
-  } catch (error) {}
+    return res.json({
+      success: true,
+      project,
+      messages,
+    });
+  } catch (error) {
+    console.error("Error fetching project data:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
 };
 
 router.post("/create", createProject);

@@ -2,7 +2,7 @@ import axios from "axios";
 import { create } from "zustand";
 import { BACKEND_URL } from "../utils/imports";
 
-type ProjectStatus = "GENERATING" | "DONE" | "ERROR";
+export type ProjectStatus = "GENERATING" | "DONE" | "FAILED";
 
 export type Project = {
     id: string;
@@ -20,9 +20,9 @@ type ProjectState = {
     activeProject: Project | null;
     setProjectId: (id: string | null) => void;
     fetchProjects: () => Promise<void>;
-    fetchProject: (projectId: string) => Promise< null>;
-    createProject: (uiPrompts:string[]) => Promise<string | null | undefined>;
-    updateProject: (projectId: string, data: any, status:ProjectStatus) => Promise<void>;
+    fetchProject: (projectId: string) => Promise<Project | null>;
+    createProject: (uiPrompts: string[]) => Promise<string | null>;
+    updateProject: (projectId: string, data: unknown, status: ProjectStatus) => Promise<void>;
 };
 
 export const useProjectStore = create<ProjectState>((set) => ({
@@ -46,6 +46,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
             if (response.data.success) {
                 const project = response.data.project as Project;
                 set({ activeProject: project, projectId: project.id });
+                return project;
             }
         } catch (error) {
             console.error("Error fetching project:", error);
@@ -55,7 +56,7 @@ export const useProjectStore = create<ProjectState>((set) => ({
     createProject: async (uiPrompts:string[]) => {
         try {
             const response = await axios.post(`${BACKEND_URL}/projects/create`,{
-                template:uiPrompts
+                template: uiPrompts[0] ?? "",
             });
 
             if(!response.data.success){
@@ -71,9 +72,10 @@ export const useProjectStore = create<ProjectState>((set) => ({
             } else {
                 console.error("Error creating project:", error);
             }
+            return null;
         }
     },
-    updateProject: async (projectId: string, data: any,status: ProjectStatus) => {
+    updateProject: async (projectId: string, data: unknown, status: ProjectStatus) => {
         try {
             const response = await axios.post(`${BACKEND_URL}/projects/save-ai-response`, {
                 projectId,

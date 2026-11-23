@@ -43,7 +43,9 @@ export function enqueue(cmd:string) {
 
 export function initWebContainer(files:Record<string,string>,cb: {onPreview: (url: string) => void, onLog: (s:string) => void}) {
     log = cb.onLog;
-    mounted ??=  (async () => {
+    queue = Promise.resolve();
+    devStarted = false;
+    mounted = (async () => {
     const wc = await getWebContainer();
     wc.on("server-ready", (_port, url) => cb.onPreview(url));
     await wc.mount(toTree(files));

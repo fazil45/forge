@@ -25,16 +25,117 @@ import { ContinuePrompt } from "../../../components/ContinuePrompt";
 import { CodeEditor } from "../../../components/CodeEditor";
 import { Preview } from "../../../components/Preview";
 import { Terminal } from "../../../components/Terminal";
-import { useProjectStore } from "../../../store/ProjectStore";
+import { useProjectStore, type Project } from "../../../store/ProjectStore";
 
-const MARKERS = /<!--(?:TRUNCATED|ERROR)-->/g;
-const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
-const ws = useWorkspaceStore.getState;
+type BuilderTab = "code" | "preview" | "terminal";
+
+const TRUNCATION_MARKER_PATTERN = /<!--(?:TRUNCATED|ERROR)-->/g;
+const ANSI_ESCAPE_PATTERN = /\x1b\[[0-9;?]*[A-Za-z]/g;
+const getWorkspace = useWorkspaceStore.getState;
+
+const BUILDER_TABS = [
+  { id: "code" as const, label: "Code", icon: Code2 },
+  { id: "preview" as const, label: "Preview", icon: Eye },
+  { id: "terminal" as const, label: "Terminal", icon: TerminalSquare },
+] as const;
+
+function decodeStoredArtifact(value: unknown): string {
+  if (typeof value !== "string") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "";
+    }
+  }
+
+  let stored = value.trim();
+  if (!stored) return "";
+
+  try {
+    const parsed = JSON.parse(stored);
+    if (typeof parsed === "string") stored = parsed;
+    else if (Array.isArray(parsed))
+      stored = parsed.find((item) => typeof item === "string") ?? "";
+  } catch {
+    // Legacy records may contain a malformed JSON wrapper around the artifact.
+  }
+
+  const artifactStart = stored.indexOf("<artifact");
+  const artifactEnd = stored.lastIndexOf("</artifact>");
+  if (artifactStart >= 0 && artifactEnd >= artifactStart) {
+    stored = stored.slice(artifactStart, artifactEnd + "</artifact>".length);
+  }
+
+  return stored
+    .replace(/\\"/g, '"')
+    .replace(/\\n/g, "\n")
+    .replace(/\\\\/g, "\\");
+}
+
+function restoreWorkspaceFiles(project: Project | null, starterPrompt: string) {
+  getWorkspace().reset();
+
+  const editorCallbacks = {
+    onFileOpen: (path: string) => getWorkspace().startFile(path),
+    onFileContent: (path: string, content: string) =>
+      getWorkspace().appendToFile(path, content),
+    onFileClose: (path: string, content: string) =>
+      getWorkspace().closeFile(path, content),
+  };
+
+  if (!project) {
+    const starter = new ArtifactParser(editorCallbacks);
+    starter.feed(starterPrompt);
+    starter.end();
+    return;
+  }
+
+  if (project.template) {
+    const starter = new ArtifactParser(editorCallbacks);
+    starter.feed(decodeStoredArtifact(project.template));
+    starter.end();
+  }
+
+  if (typeof project.files === "string") {
+    try {
+      const parsedFiles = JSON.parse(project.files);
+      if (
+        parsedFiles &&
+        typeof parsedFiles === "object" &&
+        !Array.isArray(parsedFiles)
+      ) {
+        for (const [path, content] of Object.entries(parsedFiles)) {
+          if (typeof content === "string") {
+            getWorkspace().closeFile(path, content);
+          }
+        }
+      }
+    } catch {
+      // Prompt text and legacy artifact text do not contain a JSON file map.
+    }
+
+    const savedArtifact = decodeStoredArtifact(project.files);
+    if (savedArtifact.includes("<action")) {
+      const savedFiles = new ArtifactParser(editorCallbacks);
+      savedFiles.feed(savedArtifact);
+      savedFiles.end();
+    }
+    return;
+  }
+
+  if (project.files && typeof project.files === "object") {
+    for (const [path, content] of Object.entries(project.files)) {
+      if (typeof content === "string") {
+        getWorkspace().closeFile(path, content);
+      }
+    }
+  }
+}
 
 export default function BuilderPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const router = useRouter();
-  const { activeProject, fetchProject } = useProjectStore();
+  const { activeProject, fetchProject, updateProject } = useProjectStore();
   const {
     chatMessages,
     uiPrompts,
@@ -43,8 +144,8 @@ export default function BuilderPage() {
     building,
     setBuilding,
   } = usePromptStore();
-  const [tab, setTab] = useState<"code" | "preview" | "terminal">("code");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [tab, setTab] = useState<BuilderTab>("code");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
   const startedRef = useRef(false);
 
@@ -55,10 +156,10 @@ export default function BuilderPage() {
       { role: "user" as const, content: prompt },
     ];
     const parser = new ArtifactParser({
-      onFileOpen: (p) => ws().startFile(p),
-      onFileContent: (p, t) => ws().appendToFile(p, t),
+      onFileOpen: (p) => getWorkspace().startFile(p),
+      onFileContent: (p, t) => getWorkspace().appendToFile(p, t),
       onFileClose: (p, content) => {
-        ws().closeFile(p, content);
+        getWorkspace().closeFile(p, content);
         void writeFile(p, content);
       },
       onShell: (cmd) => enqueue(cmd),
@@ -69,7 +170,7 @@ export default function BuilderPage() {
     controllerRef.current = controller;
     const result = await startChat(
       messages,
-      (chunk) => parser.feed(chunk.replace(MARKERS, "")),
+      (chunk) => parser.feed(chunk.replace(TRUNCATION_MARKER_PATTERN, "")),
       controller.signal,
     );
     parser.end();
@@ -81,66 +182,48 @@ export default function BuilderPage() {
           ? [{ role: "assistant" as const, content: result.text }]
           : []),
       ]);
+      if (projectId) {
+        await updateProject(
+          projectId,
+          getWorkspace().files,
+          result.errored ? "FAILED" : "DONE",
+        );
+      }
     }
     if (result?.errored)
       toast.error("The model returned no output. Try again.");
     if (result?.truncated) toast.warning("Output was cut off.");
   };
 
-  const fetchingProject = async () => {
-    if (!projectId) return;
-    await fetchProject(projectId);
-  };
-
   useEffect(() => {
-    fetchingProject();
-
     if (startedRef.current) return; // React Strict Mode runs effects twice in dev
     startedRef.current = true;
 
     const run = async () => {
-      ws().reset();
+      const loadedProject = projectId ? await fetchProject(projectId) : null;
+      restoreWorkspaceFiles(loadedProject, uiPrompts[0] ?? "");
 
-      // 1. Load the starter template into the editor using the same parser
-      const base = {
-        onFileOpen: (p: string) => ws().startFile(p),
-        onFileContent: (p: string, t: string) => ws().appendToFile(p, t),
-        onFileClose: (p: string, content: string) => ws().closeFile(p, content),
-      };
-
-      if (!projectId || !activeProject) {
-        const starter = new ArtifactParser(base);
-        starter.feed(uiPrompts[0] ?? "");
-        starter.end();
-      } else if (typeof activeProject.files === "string") {
-        const saved = new ArtifactParser(base);
-        saved.feed(activeProject.files);
-        saved.end();
-      } else if (
-        activeProject.files &&
-        typeof activeProject.files === "object"
-      ) {
-        for (const [path, content] of Object.entries(activeProject.files)) {
-          if (typeof content === "string") ws().closeFile(path, content);
-        }
-      }
-
-      // 2. Boot WebContainer: mount starter, npm install, npm run dev
-      initWebContainer(ws().files, {
-        onPreview: (url) => ws().setPreviewUrl(url),
-        onLog: (s) => ws().appendLog(s.replace(ANSI, "")),
+      initWebContainer(getWorkspace().files, {
+        onPreview: (url) => getWorkspace().setPreviewUrl(url),
+        onLog: (message) =>
+          getWorkspace().appendLog(message.replace(ANSI_ESCAPE_PATTERN, "")),
       });
 
       const parser = new ArtifactParser({
-        ...base,
+        onFileOpen: (path) => getWorkspace().startFile(path),
+        onFileContent: (path, content) =>
+          getWorkspace().appendToFile(path, content),
         onFileClose: (p, content) => {
-          ws().closeFile(p, content);
+          getWorkspace().closeFile(p, content);
           writeFile(p, content);
         },
         onShell: (cmd) => enqueue(cmd),
       });
 
-      if (projectId && activeProject) {
+      if (
+        loadedProject &&
+        (loadedProject.status === "DONE" || loadedProject.status === "FAILED")
+      ) {
         setBuilding(false);
         setTab("preview");
         return;
@@ -151,29 +234,32 @@ export default function BuilderPage() {
 
       const result = await startChat(
         chatMessages,
-        (chunk) => parser.feed(chunk.replace(MARKERS, "")),
+        (chunk) => parser.feed(chunk.replace(TRUNCATION_MARKER_PATTERN, "")),
         controllerRef.current.signal,
       );
 
       parser.end();
       setBuilding(false);
+      if (projectId && result) {
+        await updateProject(
+          projectId,
+          getWorkspace().files,
+          result.errored ? "FAILED" : "DONE",
+        );
+      }
       if (result?.errored)
         toast.error("The model returned no output. Try again.");
       if (result?.truncated) toast.warning("Output was cut off.");
       if (result && !result.errored) setTab("preview");
     };
 
-    if (activeProject?.status === "GENERATING") {
-
-    }
-
     run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const tabClass = (t: string) =>
+  const tabClass = (tabId: BuilderTab) =>
     `flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-[11px] transition ${
-      tab === t
+      tab === tabId
         ? "bg-[#302b4c] text-white shadow-sm"
         : "text-[#777580] hover:bg-[#211f2b] hover:text-[#d8d4e3]"
     }`;
@@ -200,21 +286,17 @@ export default function BuilderPage() {
             </span>
           </div>
           <div className="ml-1 flex rounded-lg border border-[#292b35] bg-[#171921] p-0.5 sm:ml-2">
-            <button className={tabClass("code")} onClick={() => setTab("code")}>
-              <Code2 size={13} /> Code
-            </button>
-            <button
-              className={tabClass("preview")}
-              onClick={() => setTab("preview")}
-            >
-              <Eye size={13} /> Preview
-            </button>
-            <button
-              className={tabClass("terminal")}
-              onClick={() => setTab("terminal")}
-            >
-              <TerminalSquare size={13} /> Terminal
-            </button>
+            {BUILDER_TABS.map(({ id, label, icon: TabIcon }) => (
+              <button
+                key={id}
+                type="button"
+                className={tabClass(id)}
+                onClick={() => setTab(id)}
+              >
+                <TabIcon size={13} />
+                {label}
+              </button>
+            ))}
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
