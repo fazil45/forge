@@ -1,8 +1,8 @@
 import localFont from "next/font/local";
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
-import { AuthProvider } from "../components/AuthProvider";
 import "./globals.css";
+import QueryProvider from "../providers/userQueryProvider";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -26,10 +26,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
-        <AuthProvider>
+        <QueryProvider>
           <Toaster />
           {children}
-        </AuthProvider>
+        </QueryProvider>
       </body>
     </html>
   );

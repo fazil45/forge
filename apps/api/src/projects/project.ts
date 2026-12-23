@@ -1,21 +1,23 @@
 import { Router, type Request, type Response } from "express";
-import {} from "@repo/artifact/api";
 import { db } from "@repo/db";
 import { randomName } from "./utils/randomName";
+import { authMiddleware } from "../middlewares/authMiddleware";
 
 export const router: Router = Router();
 
 export const createProject = async (req: Request, res: Response) => {
   try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "Unauthorized" });
+    }
     const templateValue = req.body.template;
     const template =
       typeof templateValue === "string"
         ? templateValue
         : Array.isArray(templateValue)
-          ? templateValue.find((item) => typeof item === "string") ?? ""
+          ? (templateValue.find((item) => typeof item === "string") ?? "")
           : "";
-
-    console.log("Template received", template);
 
     if (!template) {
       return res
@@ -26,7 +28,7 @@ export const createProject = async (req: Request, res: Response) => {
     const project = await db.orm.public.Project.create({
       name: randomName(),
       template: template,
-      userId: "9941aaa2-1957-4723-8570-dde90753005f",
+      userId: userId,
       files: {},
       status: "GENERATING",
     });
@@ -45,6 +47,7 @@ export const createProject = async (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error("Error during project creation:", error);
+    console.error("Create project failed:", error);
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -61,7 +64,7 @@ const saveAIResponseInDatabase = async (req: Request, res: Response) => {
 
     const updateResponse = await db.orm.public.Project.where({
       id: projectId,
-    }).update({ files: data,status: status });
+    }).update({ files: data, status: status });
 
     res.json({
       success: true,
@@ -103,9 +106,13 @@ export const getProjectById = async (req: Request, res: Response) => {
   }
 };
 
-export const getProjects = async (_req: Request, res: Response) => {
+export const getProjects = async (req: Request, res: Response) => {
   try {
-    const projects = await db.orm.public.Project
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "Unauthorized" });
+    }
+    const projects = await db.orm.public.Project.where({ userId })
       .orderBy((project) => project.updatedAt.desc())
       .all();
 
@@ -138,7 +145,8 @@ export const getProjectDataById = async (req: Request, res: Response) => {
         .json({ success: false, message: "Project not found" });
     }
 
-    const prompt = typeof req.body.prompt === "string" ? req.body.prompt.trim() : "";
+    const prompt =
+      typeof req.body.prompt === "string" ? req.body.prompt.trim() : "";
     if (prompt) {
       await db.orm.public.Message.create({
         content: prompt,
@@ -147,8 +155,7 @@ export const getProjectDataById = async (req: Request, res: Response) => {
       });
     }
 
-    const messages = await db.orm.public.Message
-      .where({ projectId })
+    const messages = await db.orm.public.Message.where({ projectId })
       .orderBy((message) => message.createdAt.asc())
       .all();
 
@@ -166,6 +173,7 @@ export const getProjectDataById = async (req: Request, res: Response) => {
   }
 };
 
+router.use(authMiddleware);
 router.post("/create", createProject);
 router.post("/save-ai-response", saveAIResponseInDatabase);
 router.get("/", getProjects);

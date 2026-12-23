@@ -11,7 +11,9 @@ import {
   PanelLeftOpen,
   Sparkles,
   TerminalSquare,
+  Download,
 } from "lucide-react";
+import { strToU8, zipSync } from "fflate";
 import { usePromptStore } from "../../../store/PromptStore";
 import { useWorkspaceStore } from "../../../store/workSpaceStore";
 import { ArtifactParser } from "../../../lib/artifactParser";
@@ -146,6 +148,7 @@ export default function BuilderPage() {
   } = usePromptStore();
   const [tab, setTab] = useState<BuilderTab>("code");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
   const startedRef = useRef(false);
 
@@ -257,6 +260,59 @@ export default function BuilderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const exportProject = () => {
+    if (exporting) return;
+
+    const files = getWorkspace().files;
+    if (Object.keys(files).length === 0) {
+      toast.error("There are no project files to export.");
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const zipFiles: Record<string, Uint8Array> = {};
+      for (const [path, content] of Object.entries(files)) {
+        const safePath = path.replace(/^\/+/, "").replace(/\\/g, "/");
+        if (
+          safePath &&
+          !safePath.startsWith(".git/") &&
+          !safePath.includes("node_modules/")
+        ) {
+          zipFiles[safePath] = strToU8(content);
+        }
+      }
+
+      if (Object.keys(zipFiles).length === 0) {
+        toast.error("There are no project files to export.");
+        return;
+      }
+
+      const archive = zipSync(zipFiles, { level: 6 });
+      const blob = new Blob([archive], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const projectName =
+        activeProject?.name
+          ?.toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "forge-project";
+
+      link.href = url;
+      link.download = `${projectName}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Project exported as ZIP");
+    } catch (error) {
+      console.error("Error exporting project:", error);
+      toast.error("Could not export project.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const tabClass = (tabId: BuilderTab) =>
     `flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-[11px] transition ${
       tab === tabId
@@ -317,6 +373,16 @@ export default function BuilderPage() {
               Stop
             </button>
           )}
+          <button
+            type="button"
+            onClick={exportProject}
+            disabled={building || exporting}
+            className="flex cursor-pointer items-center gap-1.5 rounded-md border border-[#292b35] px-2.5 py-1.5 text-[11px] text-[#bdb9c8] transition hover:border-[#4a426b] hover:bg-[#211f2b] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download size={13} className={exporting ? "animate-pulse" : ""} />
+            <span className="hidden sm:inline">Export ZIP</span>
+            <span className="sm:hidden">ZIP</span>
+          </button>
         </div>
       </header>
 

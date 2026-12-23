@@ -75,7 +75,7 @@ You are Bolt, an expert AI assistant and exceptional senior software developer w
       }
 
       -console.log('Hello, World!');
-      +console.log('Hello, Bolt!');
+      +console.log('Hello, Forge!');
       +
       function greet() {
       -  return 'Greetings!';

@@ -12,7 +12,7 @@ app.use(CookieParser());
 app.use(express.json());
 
 app.use("/api/v1", llmRouter);
-app.use("/api/v1", authRouter);
+app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/projects", projectRouter);
 
 export default app;

@@ -23,11 +23,13 @@ export const getUserByEmail = async (email: string): Promise<User | void> => {
 };
 
 export const createUser = async (
+  name:string,
   email: string,
   password: string,
 ): Promise<User | void> => {
   try {
     const user = await db.orm.public.User.create({
+      name: name,
       email: email,
       password: password,
     });

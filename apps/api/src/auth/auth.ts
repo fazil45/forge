@@ -12,7 +12,7 @@ const router: Router = Router();
 
 const signup = async (req: Request, res: Response) => {
   try {
-    const { email, password } = parseBodyInput(SignUpSchema, req);
+    const { name,email, password } = parseBodyInput(SignUpSchema, req);
 
     const user = await getUserByEmail(email);
 
@@ -24,7 +24,7 @@ const signup = async (req: Request, res: Response) => {
 
     const HashedPassword = await createPasswordHash(password);
 
-    const userCreated = await createUser(email, HashedPassword);
+    const userCreated = await createUser(name, email, HashedPassword);
 
     if (!userCreated) {
       return res
@@ -45,8 +45,8 @@ const signup = async (req: Request, res: Response) => {
 
 const signin = async (req: Request, res: Response) => {
   try {
-    const { email, password } = parseBodyInput(SignInSchema, req);
-
+    // const { email, password } = parseBodyInput(SignInSchema, req);
+    const { email, password } = req.body;
     const userRecord = await getUserByEmail(email);
 
     if (!userRecord) {
@@ -59,6 +59,7 @@ const signin = async (req: Request, res: Response) => {
       password,
       userRecord.password,
     );
+
 
     if (!comparePassword) {
       return res
@@ -102,16 +103,17 @@ const me = async (req: Request, res: Response) => {
   const user = await getUserById(userId);
 
   if (!user) {
-    return res.status(404).json({ success: false, message: "Invalid credentials" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Invalid credentials" });
   }
 
   res.json({ success: true, message: "Authenticated", user: user });
 };
 
-
 router.post("/signup", signup);
 router.post("/signin", signin);
 router.post("/signout", signout);
-router.get("/me", authMiddleware ,me);
+router.get("/me", authMiddleware, me);
 
 export default router;

@@ -2,24 +2,39 @@
 
 import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { Folder, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import {
+  Folder,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  User2,
+  UserRound,
+  X,
+} from "lucide-react";
 import { Button } from "../components/Button";
 import "./globals.css";
 import { usePromptStore } from "../store/PromptStore";
 import { useRouter } from "next/navigation";
 import { AuthCard } from "../components/AuthCard";
 import { useProjectStore } from "../store/ProjectStore";
+import { useCurrentUser } from "../lib/auth";
+import { useAuthStore } from "../store/AuthStore";
+import { useQueryClient } from "@tanstack/react-query";
 
 const starters = ["Personal finance app", "Portfolio site", "Team workspace"];
 
 export default function Page() {
   const router = useRouter();
   const [authOpen, setAuthOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const { building, findTemplate, setBuilding, setMessage } =
-    usePromptStore();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profileBarOpen, setProfileBarOpen] = useState(false);
+  const { building, findTemplate, setBuilding, setMessage } = usePromptStore();
   const { createProject, projects, fetchProjects, fetchProject } =
     useProjectStore();
+  const { signout } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  const { data: user, isPending } = useCurrentUser();
 
   useEffect(() => {
     void fetchProjects();
@@ -88,7 +103,11 @@ export default function Page() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_50%_18%,#272043_0,transparent_34%),radial-gradient(circle_at_90%_80%,#17172a_0,transparent_30%),#0d0f13] text-[#f4f2f7]">
       <div className="absolute -top-15 right-1/3 h-[45%] w-[35%] rounded-full bg-[#231D3C] blur-2xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
         <div className="background-shine absolute left-[-18%] top-[8%] h-130 w-130 rounded-full" />
         <div className="absolute right-[-12%] top-[42%] h-105 w-105 rounded-full bg-[#302866]/25 blur-3xl" />
         <span className="star-dot star-dot-one absolute left-[14%] top-[24%]" />
@@ -107,9 +126,11 @@ export default function Page() {
             sidebarOpen ? "w-60 translate-x-0" : "w-12 translate-x-0"
           }`}
         >
-          <div className={`flex h-14 shrink-0 items-center border-b border-[#292b35] ${
-            sidebarOpen ? "justify-between px-3" : "justify-center"
-          }`}>
+          <div
+            className={`flex h-14 shrink-0 items-center border-b border-[#292b35] ${
+              sidebarOpen ? "justify-between px-3" : "justify-center"
+            }`}
+          >
             {sidebarOpen && (
               <div>
                 <p className="text-[9px] font-semibold uppercase tracking-[.14em] text-[#777382]">
@@ -126,7 +147,11 @@ export default function Page() {
               aria-label={sidebarOpen ? "Collapse projects" : "Expand projects"}
               className="grid size-8 cursor-pointer place-items-center rounded-md text-[#777382] hover:bg-[#24232f] hover:text-white"
             >
-              {sidebarOpen ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
+              {sidebarOpen ? (
+                <PanelLeftClose size={14} />
+              ) : (
+                <PanelLeftOpen size={14} />
+              )}
             </button>
           </div>
 
@@ -181,15 +206,68 @@ export default function Page() {
             </button>
           )}
           <button className="cursor-pointer hover:text-white">Templates</button>
-          <button className="cursor-pointer hover:text-white">How it works</button>
-          <button
-            onClick={() => setAuthOpen(true)}
-            className="cursor-pointer rounded-md border border-[#393444] px-3 py-2 text-[#d8d4e3]"
-          >
-            Sign in
+          <button className="cursor-pointer hover:text-white">
+            How it works
           </button>
+          {isPending ? (
+            <div className="size-9" /> // placeholder to avoid a "Sign in" flash
+          ) : user ? (
+            <button
+              onClick={() => setProfileBarOpen((open) => !open)}
+              className="cursor-pointer rounded-md px-3 py-2 text-[#d8d4e3]"
+            >
+              <User2 size={20} />
+            </button>
+          ) : (
+            <button
+              onClick={() => setAuthOpen(true)}
+              className="cursor-pointer rounded-md border border-[#393444] px-3 py-2 text-[#d8d4e3]"
+            >
+              Sign in
+            </button>
+          )}
         </nav>
       </header>
+
+      {profileBarOpen && (
+        <div className="max-w-lg overflow-hidden rounded-xl border border-[#39305a] bg-[#14151d] text-left shadow-[0_24px_90px_rgba(0,0,0,.5)] fixed right-5 top-18 z-50">
+          <div className="p-7 sm:p-8">
+            <button
+              type="button"
+              onClick={() => setProfileBarOpen(false)}
+              aria-label="Close account card"
+              className="absolute right-5 top-5 grid size-8 place-items-center rounded-lg text-[#777580] transition hover:bg-[#211f2b] hover:text-white cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+            <div className="grid size-12 place-items-center rounded-2xl border border-[#39305c] bg-[#211e36] text-[#a99afc]">
+              <UserRound size={20} />
+            </div>
+            <p className="mt-6 text-[10px] font-semibold uppercase tracking-[.16em] text-[#aaa1d4]">
+              Account
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-[-.03em] text-[#f4f2f7]">
+              {user?.name}
+            </h2>
+            <p className="mt-1 text-sm text-[#858291]">{user?.email}</p>
+            <div className="mt-6 rounded-xl border border-[#292b35] bg-[#111217] px-4 py-3 text-xs text-[#858291]">
+              Your Forge account is ready to turn ideas into working products.
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await signout();
+                queryClient.setQueryData(["me"], null);
+                setProfileBarOpen(false);
+              }}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#393444] px-4 py-3 text-sm font-medium text-[#d8d4e3] transition hover:border-[#5b4e8d] hover:bg-[#211f2b]"
+            >
+              <LogOut size={15} />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
 
       <section className="relative z-10 flex min-h-[calc(100vh-140px)] flex-col items-center px-5 pb-18 pt-12 text-center">
         <div className="flex items-center gap-2 rounded-full border border-[#39305c] bg-[#1c1930] px-3 py-2 text-[10px] uppercase tracking-[.08em] text-[#aaa1d4]">
@@ -222,7 +300,9 @@ export default function Page() {
                 children={(field) => (
                   <div>
                     <textarea
-                      onChange={(event) => field.handleChange(event.target.value)}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
                       value={field.state.value}
                       disabled={building}
                       aria-label="Describe what you want to build"
@@ -253,7 +333,9 @@ export default function Page() {
           {starters.map((starter) => (
             <button
               key={starter}
-              onClick={() => promptForm.setFieldValue("prompt", choose(starter))}
+              onClick={() =>
+                promptForm.setFieldValue("prompt", choose(starter))
+              }
               className="cursor-pointer rounded-full border border-[#2b2d37] bg-[#161820] px-2.5 py-1.5 text-[#96939f] hover:border-[#625789] hover:text-[#dbd5ee]"
             >
               {starter}

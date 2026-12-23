@@ -21,7 +21,6 @@
     "@repo/db": "*",
     "@repo/zodschema":"*",
     "bcrypt": "^6.0.0",
-    "@repo/artifact": "*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "express": "^5.3.0",

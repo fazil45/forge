@@ -10,8 +10,6 @@ dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
 export const contract = contractFromJson<Contract>(contractJson);
 
-console.log(process.env.DATABASE_URL)
-
 export const db = postgres({
   contract,
   url: process.env['DATABASE_URL']!,
