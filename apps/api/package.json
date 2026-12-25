@@ -4,6 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "start": "bun src/server.ts",
+    "build": "bun build src/server.ts ",
     "dev": "bun --watch src/server.ts"
   },
   "devDependencies": {
