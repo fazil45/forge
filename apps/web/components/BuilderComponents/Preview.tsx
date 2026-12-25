@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink, Loader2, Radio } from "lucide-react";
-import { useWorkspaceStore } from "../store/workSpaceStore";
+import { useWorkspaceStore } from "../../store/workSpaceStore";
 
 export function Preview() {
   const url = useWorkspaceStore((s) => s.previewUrl);

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, TerminalSquare } from "lucide-react";
-import { useWorkspaceStore } from "../store/workSpaceStore";
+import { useWorkspaceStore } from "../../store/workSpaceStore";
+import SpecularButton from "../SpecularButton";
 
 const lineClass = (line: string) => {
   if (/error|failed|fatal/i.test(line)) return "text-[#f08b9b]";

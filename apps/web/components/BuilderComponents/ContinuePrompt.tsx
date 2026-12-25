@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { ArrowUp, Loader2 } from "lucide-react";
+import SpecularButton from "../SpecularButton";
 
 export function ContinuePrompt({
   disabled,
@@ -51,14 +52,14 @@ export function ContinuePrompt({
           rows={2}
           className="min-w-0 flex-1 resize-none bg-transparent px-1 text-[11px] leading-relaxed text-white outline-none placeholder:text-[#656370] disabled:cursor-wait disabled:opacity-60"
         />
-        <button
+        <SpecularButton
           type="submit"
           disabled={disabled || !prompt.trim()}
           aria-label={disabled ? "Building changes" : "Send continuation prompt"}
           className="grid size-7 shrink-0 place-items-center rounded-md bg-[#8c82d8] text-white transition hover:bg-[#a99afc] disabled:cursor-not-allowed disabled:opacity-40"
         >
           {disabled ? <Loader2 size={14} className="animate-spin" /> : <ArrowUp size={14} />}
-        </button>
+        </SpecularButton>
       </div>
       <p className="mt-1 text-[9px] text-[#656370]">
         {disabled ? "The model is thinking and writing files…" : "Enter to send · Shift+Enter for a new line"}

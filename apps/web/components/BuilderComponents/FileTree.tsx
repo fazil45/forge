@@ -11,7 +11,7 @@ import {
   FolderOpen,
   Loader2,
 } from "lucide-react";
-import { useWorkspaceStore } from "../store/workSpaceStore";
+import { useWorkspaceStore } from "../../store/workSpaceStore";
 
 type TreeNode = { name: string; path: string; children?: TreeNode[] };
 
@@ -44,7 +44,11 @@ function buildTree(paths: string[]): TreeNode[] {
   }
   const sort = (nodes: TreeNode[]): TreeNode[] =>
     nodes
-      .sort((a, b) => Number(!!b.children) - Number(!!a.children) || a.name.localeCompare(b.name))
+      .sort(
+        (a, b) =>
+          Number(!!b.children) - Number(!!a.children) ||
+          a.name.localeCompare(b.name),
+      )
       .map((n) => (n.children ? { ...n, children: sort(n.children) } : n));
   return sort(root.children!);
 }
@@ -70,11 +74,12 @@ function TreeItem({ node }: { node: TreeNode }) {
           )}
           <span className="truncate font-medium">{node.name}</span>
           <span className="ml-auto text-[9px] text-[#5f5d69]">
-            {node.children.length} {node.children.length === 1 ? "item" : "items"}
+            {node.children.length}{" "}
+            {node.children.length === 1 ? "item" : "items"}
           </span>
         </button>
         {open && (
-          <div className="ml-[13px] border-l border-[#292b35] pl-1">
+          <div className="ml-3.25 border-l border-[#292b35] pl-1">
             {node.children.map((c) => (
               <TreeItem key={c.path} node={c} />
             ))}
@@ -100,7 +105,12 @@ function TreeItem({ node }: { node: TreeNode }) {
           : "text-[#85818f] hover:bg-[#1b1c25] hover:text-[#e8e5ef]"
       }`}
     >
-      <FileIcon size={14} className={activePath === node.path ? "text-[#a99afc]" : "text-[#777580]"} />
+      <FileIcon
+        size={14}
+        className={
+          activePath === node.path ? "text-[#a99afc]" : "text-[#777580]"
+        }
+      />
       <span className="truncate">{node.name}</span>
       {streamingPath === node.path && (
         <Loader2 size={12} className="ml-auto animate-spin text-[#a99afc]" />
@@ -111,8 +121,13 @@ function TreeItem({ node }: { node: TreeNode }) {
 
 export function FileTree() {
   // string selector: only re-renders when the set of paths changes, not per chunk
-  const pathKey = useWorkspaceStore((s) => Object.keys(s.files).sort().join("\n"));
-  const tree = useMemo(() => buildTree(pathKey.split("\n").filter(Boolean)), [pathKey]);
+  const pathKey = useWorkspaceStore((s) =>
+    Object.keys(s.files).sort().join("\n"),
+  );
+  const tree = useMemo(
+    () => buildTree(pathKey.split("\n").filter(Boolean)),
+    [pathKey],
+  );
   if (tree.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-[#292b35] px-3 py-5 text-center text-[10px] leading-relaxed text-[#656370]">
@@ -123,7 +138,7 @@ export function FileTree() {
 
   return (
     <div className="py-1">
-      <div className="mb-2 flex items-center justify-between px-1.5 text-[10px] font-semibold uppercase tracking-[.1em] text-[#656370]">
+      <div className="mb-2 flex items-center justify-between px-1.5 text-[10px] font-semibold uppercase tracking-widest text-[#656370]">
         <span>Project</span>
         <span className="font-normal normal-case tracking-normal text-[#4f4d58]">
           {tree.length} {tree.length === 1 ? "entry" : "entries"}
@@ -132,7 +147,7 @@ export function FileTree() {
       <div className="space-y-0.5">
         {tree.map((node) => (
           <TreeItem key={node.path} node={node} />
-        ))}
+        ))}{" "}
       </div>
     </div>
   );
