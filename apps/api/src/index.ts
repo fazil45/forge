@@ -7,7 +7,14 @@ import projectRouter from "./projects/project";
 
 const app = express();
 
-app.use(cors({ origin: process.env.WEB_URL || "http://localhost:3000", credentials: true }));
+app.use(
+  cors({
+    origin: process.env.WEB_URL || "http://localhost:3000",
+    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true,
+  }),
+);
 app.use(CookieParser());
 app.use(express.json());
 
