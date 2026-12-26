@@ -45,8 +45,7 @@ const signup = async (req: Request, res: Response) => {
 
 const signin = async (req: Request, res: Response) => {
   try {
-    // const { email, password } = parseBodyInput(SignInSchema, req);
-    const { email, password } = req.body;
+    const { email, password } = parseBodyInput(SignInSchema, req);
     const userRecord = await getUserByEmail(email);
 
     if (!userRecord) {
