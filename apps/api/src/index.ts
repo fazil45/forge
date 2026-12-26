@@ -9,7 +9,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: process.env.WEB_URL || "http://localhost:3000",
+    origin: process.env.WEB_URL?.replace(/\/$/, "") || "http://localhost:3000",
     allowedHeaders: ["Content-Type", "Authorization"],
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true,
